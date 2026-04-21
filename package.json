@@ -2,10 +2,11 @@
   "name": "server",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "src/index.js",
   "type": "module",
   "scripts": {
     "start": "node src/index.js",
+    "build": "echo 'Building...'",
     "dev": "nodemon src/index.js",
     "seed:user": "node src/seed-user.js",
     "test": "echo \"Error: no test specified\" && exit 1"
