@@ -1,9 +1,16 @@
 import Breakdown from '../models/breakdown.model.js';
+import { uploadToCloudinary } from '../utils/cloudinary.js';
+import { validationResult } from 'express-validator';
 
 // @desc    Create new breakdown entry
 // @route   POST /api/breakdowns
 // @access  Private
 const createBreakdown = async (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ errors: errors.array() });
+  }
+
   const { 
     vehicle_id, 
     manual_vehicle, 
@@ -12,13 +19,21 @@ const createBreakdown = async (req, res) => {
     to_location, 
     client_name, 
     client_vehicle_number, 
-    description 
+    description,
+    start_image,
+    end_image
   } = req.body;
 
   try {
+    // Parallel upload to Cloudinary if images provided
+    const [startUrl, endUrl] = await Promise.all([
+      uploadToCloudinary(start_image),
+      uploadToCloudinary(end_image)
+    ]);
+
     const breakdown = await Breakdown.create({
-      user_id: (req.user.role === 'Admin' && req.body.user_id) ? req.body.user_id : req.user._id,
-      vehicle_id,
+      user_id: (req.user.role === 'Admin' && req.body.user_id && req.body.user_id !== '') ? req.body.user_id : req.user._id,
+      vehicle_id: (vehicle_id && vehicle_id !== '') ? vehicle_id : undefined,
       manual_vehicle,
       date: date || new Date().toISOString().split('T')[0],
       from_location,
@@ -27,7 +42,8 @@ const createBreakdown = async (req, res) => {
       client_vehicle_number,
       description,
       status: 'Pending',
-      start_image: req.body.start_image
+      start_image: startUrl,
+      end_image: endUrl
     });
 
     res.status(201).json(breakdown);
@@ -69,8 +85,12 @@ const updateStatus = async (req, res) => {
       return res.status(403).json({ message: 'Not authorized' });
     }
 
-    breakdown.status = req.body.status || breakdown.status;
-    if (req.body.end_image) breakdown.end_image = req.body.end_image;
+    if (req.body.status) breakdown.status = req.body.status;
+    
+    if (req.body.end_image) {
+      const imageUrl = await uploadToCloudinary(req.body.end_image);
+      breakdown.end_image = imageUrl;
+    }
     
     await breakdown.save();
     res.json(breakdown);

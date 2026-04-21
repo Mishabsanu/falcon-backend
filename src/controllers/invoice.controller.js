@@ -1,10 +1,16 @@
 import Invoice from '../models/invoice.model.js';
 import Breakdown from '../models/breakdown.model.js';
+import { validationResult } from 'express-validator';
 
 // @desc    Create new invoice
 // @route   POST /api/invoices
 // @access  Private/Admin
 const createInvoice = async (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ errors: errors.array() });
+  }
+
   const { breakdown_id, amount, extra_charges, notes } = req.body;
 
   try {
